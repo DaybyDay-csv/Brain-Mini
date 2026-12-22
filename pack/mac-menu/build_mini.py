@@ -41,6 +41,14 @@ subprocess.run([
     '-o', str(exe)
 ], check=True)
 
+resources = contents / 'Resources'
+resources.mkdir(parents=True, exist_ok=True)
+assets = src.with_name('assets')
+for asset_name in ('AppIcon.icns', 'Logo.png', 'Logo@2x.png', 'LogoMenuTemplate.png', 'LogoMenuTemplate@2x.png'):
+    asset = assets / asset_name
+    if asset.is_file():
+        shutil.copy2(asset, resources / asset_name)
+
 plist = {
     'CFBundleIdentifier': 'com.daybyday.brain-mini',
     'CFBundleName': 'Brain Mini',
@@ -48,7 +56,10 @@ plist = {
     'CFBundleExecutable': 'BrainMini',
     'CFBundlePackageType': 'APPL',
     'CFBundleShortVersionString': '1.0',
-    'CFBundleVersion': '1',
+    'CFBundleVersion': '2',
+    'CFBundleIconFile': 'AppIcon',
+    'NSHighResolutionCapable': True,
+    'NSAppleEventsUsageDescription': 'Brain Mini usa System Events para activar o desactivar Turbo Boost y ajustar el modo diario.',
     'LSUIElement': True,
     'BrainRuntime': str(runtime),
     'BrainPython': sys.executable

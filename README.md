@@ -1,4 +1,13 @@
-# Brain Mini · IA local en macOS con un comando
+<p align="center">
+  <img src="docs/logo.png" width="128" alt="Logo de Brain Mini">
+</p>
+
+<h1 align="center">Brain Mini</h1>
+<p align="center"><strong>IA local en macOS con un comando</strong></p>
+
+<p align="center">
+  <img src="docs/screenshots/widget-principal.png" width="320" alt="Widget principal de Brain Mini">
+</p>
 
 Instalador todo-en-uno para ejecutar y controlar **IA local en un Mac** desde un widget nativo de barra de menús:
 
@@ -10,6 +19,23 @@ Instalador todo-en-uno para ejecutar y controlar **IA local en un Mac** desde un
 - **Qwen 3.5 4B** (modelo GGUF descargado con Magnitude, ~5,6 GB)
 
 La app **Brain Mini** es un widget nativo (`NSStatusItem` + `NSPopover`) con estética macOS: tarjetas de estado (modo, RAM viva, worker, ventana), tarjeta de modo, cola de tareas local, detalle, nueva propuesta y accesos a Magnitude y panel local.
+
+## Capturas del widget
+
+Capturas de demostración con datos de ejemplo (el icono del cerebro aparece en la barra de menús, en la cabecera del widget y como icono de la app).
+
+| Vista principal | Cola de tareas | En curso |
+| --- | --- | --- |
+| ![Widget principal: estado, RAM viva, modo y propuestas](docs/screenshots/widget-principal.png) | ![Cola de tareas locales](docs/screenshots/widget-cola.png) | ![Trabajo en ejecución y tareas interrumpidas](docs/screenshots/widget-en-curso.png) |
+
+| Modo oscuro | Nueva propuesta | Modo IA Local activado |
+| --- | --- | --- |
+| ![Widget en modo oscuro](docs/screenshots/widget-oscuro.png) | ![Formulario de nueva propuesta](docs/screenshots/widget-nueva-propuesta.png) | ![Confirmación de modo IA Local con carga, temperatura, ventiladores y Turbo](docs/screenshots/widget-modo-ia-local.png) |
+
+- **Principal**: modo, RAM disponible real (`vm_stat` + `memory_pressure`), worker local, ventana nocturna y propuestas pendientes con acciones (Ahora, Cola, Noche, Descartar).
+- **Cola / En curso**: tareas programadas, trabajo activo, pausa/reanudación y recuperación de tareas interrumpidas.
+- **Modo IA Local**: aplica límite de carga 70 %, protección térmica 30 °C, curva de ventiladores 55→85 °C por CPU Core (average) y Turbo Boost desactivado; el botón cambia a “Volver a modo diario”.
+- **Detalle**: vista de una propuesta con conversación y decisiones.
 
 ## Instalación en un comando
 
@@ -90,8 +116,10 @@ installer/install.sh       lógica de instalación idempotente
 uninstall.sh               desinstalador de las piezas del pack
 pack/runtime/              backend local (SQLite, worker, memoria, modo IA, dashboard)
 pack/mac-menu/             BrainMini.m + binario universal precompilado
+pack/mac-menu/assets/      logo e icono de app (AppIcon.icns, Logo, menú)
 pack/heatprotect/          heat-protect.sh + HeatProtectBar universal
 pack/bin/brain-mini        CLI instalado en ~/bin/brain-mini
+docs/                      logo y capturas del widget
 ```
 
 ## Notas y límites

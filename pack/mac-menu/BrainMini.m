@@ -64,6 +64,26 @@ static NSImage *BrainSymbol(NSString *name, CGFloat pointSize, NSFontWeight weig
     return configured;
 }
 
+static NSImage *BrainBundleImage(NSString *name) {
+    NSString *path = [[NSBundle mainBundle] pathForResource:name ofType:@"png"];
+    if (!path.length) return nil;
+    return [[NSImage alloc] initWithContentsOfFile:path];
+}
+
+static NSImage *BrainLogoImage(void) {
+    return BrainBundleImage(@"Logo");
+}
+
+static NSImage *BrainMenuLogoImage(void) {
+    NSImage *img = BrainBundleImage(@"LogoMenuTemplate@2x") ?: BrainBundleImage(@"LogoMenuTemplate");
+    if (img) {
+        img.template = YES;
+        img.size = NSMakeSize(18, 18);
+        return img;
+    }
+    return nil;
+}
+
 static NSFont *BrainRoundedFont(CGFloat size, NSFontWeight weight) {
     NSFont *f = [NSFont systemFontOfSize:size weight:weight];
     NSFontDescriptor *desc = [f.fontDescriptor fontDescriptorWithDesign:NSFontDescriptorSystemDesignRounded];
@@ -2053,24 +2073,42 @@ static NSStackView *BrainFormField(NSString *labelText, NSView *control) {
     header.translatesAutoresizingMaskIntoConstraints = NO;
     [header.heightAnchor constraintEqualToConstant:40].active = YES;
 
-    BrainBoxView *iconTile = [[BrainBoxView alloc] initWithFillColor:[[NSColor controlAccentColor] colorWithAlphaComponent:0.16] strokeColor:[[NSColor controlAccentColor] colorWithAlphaComponent:0.30] cornerRadius:11];
-    [header addSubview:iconTile];
-    NSImageView *appIcon = [[NSImageView alloc] init];
-    appIcon.translatesAutoresizingMaskIntoConstraints = NO;
-    appIcon.image = BrainSymbol(@"brain.head.profile", 18, NSFontWeightSemibold) ?: BrainSymbol(@"sparkles", 18, NSFontWeightSemibold);
-    appIcon.contentTintColor = BrainAccent();
-    appIcon.imageScaling = NSImageScaleProportionallyDown;
-    [iconTile addSubview:appIcon];
-    [NSLayoutConstraint activateConstraints:@[
-        [iconTile.leadingAnchor constraintEqualToAnchor:header.leadingAnchor],
-        [iconTile.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
-        [iconTile.widthAnchor constraintEqualToConstant:38],
-        [iconTile.heightAnchor constraintEqualToConstant:38],
-        [appIcon.centerXAnchor constraintEqualToAnchor:iconTile.centerXAnchor],
-        [appIcon.centerYAnchor constraintEqualToAnchor:iconTile.centerYAnchor],
-        [appIcon.widthAnchor constraintEqualToConstant:22],
-        [appIcon.heightAnchor constraintEqualToConstant:22],
-    ]];
+    NSView *headerIcon = nil;
+    NSImage *headerLogo = BrainLogoImage();
+    if (headerLogo) {
+        NSImageView *logoView = [[NSImageView alloc] init];
+        logoView.translatesAutoresizingMaskIntoConstraints = NO;
+        logoView.image = headerLogo;
+        logoView.imageScaling = NSImageScaleProportionallyUpOrDown;
+        [header addSubview:logoView];
+        [NSLayoutConstraint activateConstraints:@[
+            [logoView.leadingAnchor constraintEqualToAnchor:header.leadingAnchor],
+            [logoView.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
+            [logoView.widthAnchor constraintEqualToConstant:38],
+            [logoView.heightAnchor constraintEqualToConstant:38],
+        ]];
+        headerIcon = logoView;
+    } else {
+        BrainBoxView *iconTile = [[BrainBoxView alloc] initWithFillColor:[[NSColor controlAccentColor] colorWithAlphaComponent:0.16] strokeColor:[[NSColor controlAccentColor] colorWithAlphaComponent:0.30] cornerRadius:11];
+        [header addSubview:iconTile];
+        NSImageView *appIcon = [[NSImageView alloc] init];
+        appIcon.translatesAutoresizingMaskIntoConstraints = NO;
+        appIcon.image = BrainSymbol(@"brain.head.profile", 18, NSFontWeightSemibold) ?: BrainSymbol(@"sparkles", 18, NSFontWeightSemibold);
+        appIcon.contentTintColor = BrainAccent();
+        appIcon.imageScaling = NSImageScaleProportionallyDown;
+        [iconTile addSubview:appIcon];
+        [NSLayoutConstraint activateConstraints:@[
+            [iconTile.leadingAnchor constraintEqualToAnchor:header.leadingAnchor],
+            [iconTile.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
+            [iconTile.widthAnchor constraintEqualToConstant:38],
+            [iconTile.heightAnchor constraintEqualToConstant:38],
+            [appIcon.centerXAnchor constraintEqualToAnchor:iconTile.centerXAnchor],
+            [appIcon.centerYAnchor constraintEqualToAnchor:iconTile.centerYAnchor],
+            [appIcon.widthAnchor constraintEqualToConstant:22],
+            [appIcon.heightAnchor constraintEqualToConstant:22],
+        ]];
+        headerIcon = iconTile;
+    }
 
     NSTextField *title = BrainLabel(@"Brain Mini", BrainRoundedFont(16, NSFontWeightBold), [NSColor labelColor], 1);
     self.subtitleLabel = BrainLabel(@"Task Dispatcher", [NSFont systemFontOfSize:10.5 weight:NSFontWeightRegular], [NSColor secondaryLabelColor], 1);
@@ -2087,7 +2125,7 @@ static NSStackView *BrainFormField(NSString *labelText, NSView *control) {
     [header addSubview:self.refreshButton];
 
     [NSLayoutConstraint activateConstraints:@[
-        [titleStack.leadingAnchor constraintEqualToAnchor:iconTile.trailingAnchor constant:10],
+        [titleStack.leadingAnchor constraintEqualToAnchor:headerIcon.trailingAnchor constant:10],
         [titleStack.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
         [titleStack.trailingAnchor constraintLessThanOrEqualToAnchor:self.refreshButton.leadingAnchor constant:-8],
         [self.refreshButton.trailingAnchor constraintEqualToAnchor:header.trailingAnchor],
@@ -2628,7 +2666,7 @@ static NSStackView *BrainFormField(NSString *labelText, NSView *control) {
     [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
 
     self.statusItem = [[NSStatusBar systemStatusBar] statusItemWithLength:NSVariableStatusItemLength];
-    self.statusItem.button.image = BrainSymbol(@"brain.head.profile", 14, NSFontWeightMedium) ?: BrainSymbol(@"sparkles", 14, NSFontWeightMedium);
+    self.statusItem.button.image = BrainMenuLogoImage() ?: BrainSymbol(@"brain.head.profile", 14, NSFontWeightMedium) ?: BrainSymbol(@"sparkles", 14, NSFontWeightMedium);
     self.statusItem.button.imagePosition = NSImageLeading;
     self.statusItem.button.title = @" Brain · …";
     self.statusItem.button.toolTip = @"Brain Task Dispatcher";
@@ -2698,8 +2736,9 @@ static NSStackView *BrainFormField(NSString *labelText, NSView *control) {
     else if (pending > 0) title = [NSString stringWithFormat:@" %ld/1 · %ld", (long)running, (long)pending];
     else title = [NSString stringWithFormat:@" %ld/1", (long)running];
 
-    NSImage *img = BrainSymbol(self.failed ? @"exclamationmark.triangle.fill" : @"brain.head.profile", 14, NSFontWeightMedium)
-        ?: BrainSymbol(self.failed ? @"exclamationmark.triangle.fill" : @"sparkles", 14, NSFontWeightMedium);
+    NSImage *img = self.failed
+        ? (BrainSymbol(@"exclamationmark.triangle.fill", 14, NSFontWeightMedium) ?: BrainSymbol(@"sparkles", 14, NSFontWeightMedium))
+        : (BrainMenuLogoImage() ?: BrainSymbol(@"brain.head.profile", 14, NSFontWeightMedium) ?: BrainSymbol(@"sparkles", 14, NSFontWeightMedium));
     if (img) {
         self.statusItem.button.image = img;
         self.statusItem.button.imagePosition = NSImageLeading;

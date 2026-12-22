@@ -488,9 +488,12 @@ install_brain_mini_app() {
     return 0
   fi
   rm -rf "$APP_DIR"
-  mkdir -p "$APP_DIR/Contents/MacOS"
+  mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
   cp "$PACK/mac-menu/BrainMini-universal" "$APP_DIR/Contents/MacOS/BrainMini"
   chmod 755 "$APP_DIR/Contents/MacOS/BrainMini"
+  for asset in AppIcon.icns Logo.png Logo@2x.png LogoMenuTemplate.png LogoMenuTemplate@2x.png; do
+    if [ -f "$PACK/mac-menu/assets/$asset" ]; then cp "$PACK/mac-menu/assets/$asset" "$APP_DIR/Contents/Resources/$asset"; fi
+  done
   local safe_runtime="${RUNTIME//&/&amp;}"
   local safe_python="${PYTHON//&/&amp;}"
   cat > "$APP_DIR/Contents/Info.plist" <<PLIST
@@ -503,7 +506,8 @@ install_brain_mini_app() {
 <key>CFBundleExecutable</key><string>BrainMini</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleVersion</key><string>2</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSUIElement</key><true/>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
