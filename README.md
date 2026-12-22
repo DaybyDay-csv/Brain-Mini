@@ -35,7 +35,7 @@ Capturas de demostración con datos de ejemplo (el icono del cerebro aparece en 
 - **Principal**: modo, RAM disponible real (`vm_stat` + `memory_pressure`), worker local, ventana nocturna y propuestas pendientes con acciones (Ahora, Cola, Noche, Descartar).
 - **Cola / En curso**: tareas programadas, trabajo activo, pausa/reanudación y recuperación de tareas interrumpidas.
 - **Modo IA Local**: aplica límite de carga 70 %, protección térmica 30 °C, curva de ventiladores 55→85 °C por CPU Core (average) y Turbo Boost desactivado; el botón cambia a “Volver a modo diario”.
-- **Detalle**: vista de una propuesta con conversación y decisiones.
+- **Detalle**: vista de una propuesta con conversación y decisiones ([captura](docs/screenshots/widget-detalle.png)).
 
 ## Instalación en un comando
 
