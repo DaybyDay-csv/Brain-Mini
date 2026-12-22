@@ -148,9 +148,18 @@ bootstrap_agent() {
 }
 
 ensure_python() {
-  if command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1; then
-    PYTHON="$(command -v python3)"
-    ok "Python $(python3 -c 'import sys;print(".".join(map(str,sys.version_info[:3])))') en $PYTHON"
+  local candidate=""
+  for candidate in /usr/local/bin/python3 /opt/homebrew/bin/python3; do
+    if [ -x "$candidate" ] && "$candidate" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1; then
+      PYTHON="$candidate"
+      ok "Python $("$PYTHON" -c 'import sys;print(".".join(map(str,sys.version_info[:3])))') en $PYTHON"
+      return 0
+    fi
+  done
+  candidate="$(command -v python3 2>/dev/null || true)"
+  if [ -n "$candidate" ] && { [ "$candidate" != "/usr/bin/python3" ] || xcode-select -p >/dev/null 2>&1; } && "$candidate" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1; then
+    PYTHON="$candidate"
+    ok "Python $("$PYTHON" -c 'import sys;print(".".join(map(str,sys.version_info[:3])))') en $PYTHON"
     return 0
   fi
   step "Python 3 no disponible; instalando Python 3.12 oficial (universal2)…"
@@ -182,9 +191,9 @@ install_magnitude() {
     fi
   fi
   MAG_APP="$app"
-  if [ -x "/Applications/Magnitude.app/Contents/Resources/magnitude" ]; then
+  if [ -n "${MAG_APP:-}" ] && [ -x "$MAG_APP/Contents/Resources/magnitude" ]; then
     run mkdir -p "$HOME/.magnitude/bin"
-    run ln -sf "/Applications/Magnitude.app/Contents/Resources/magnitude" "$HOME/.magnitude/bin/magnitude"
+    run ln -sf "$MAG_APP/Contents/Resources/magnitude" "$HOME/.magnitude/bin/magnitude"
   fi
   if [ "$DRY_RUN" = 0 ]; then open -g -a "$MAG_APP" 2>/dev/null || true; fi
 }
@@ -565,7 +574,8 @@ magnitude_ready() {
 
 setup_model() {
   local mag="$HOME/.magnitude/bin/magnitude"
-  [ -x "$mag" ] || mag="/Applications/Magnitude.app/Contents/Resources/magnitude"
+  if [ ! -x "$mag" ] && [ -n "${MAG_APP:-}" ] && [ -x "$MAG_APP/Contents/Resources/magnitude" ]; then mag="$MAG_APP/Contents/Resources/magnitude"; fi
+  if [ ! -x "$mag" ]; then mag="/Applications/Magnitude.app/Contents/Resources/magnitude"; fi
   if [ ! -x "$mag" ]; then
     if [ "$SKIP_MODEL" = 1 ] || [ "$SKIP_DEPS" = 1 ]; then warn "Magnitude CLI no disponible; modelo omitido"; return 0; fi
     warn "Magnitude CLI no disponible; no se puede descargar el modelo ahora"
@@ -577,9 +587,12 @@ setup_model() {
   fi
   step "Modelo local Qwen 3.5 4B (Magnitude)"
   if ! magnitude_ready "$mag"; then
-    warn "El servicio Magnitude no está listo; abre Magnitude y ejecuta de nuevo el instalador con --skip-deps, o descarga el modelo con:"
-    warn "  $mag models pull unsloth/Qwen3.5-4B-MTP-GGUF --context 8192"
-    return 0
+    if [ -n "${MAG_APP:-}" ] && [ -d "$MAG_APP" ] && [ "$DRY_RUN" = 0 ]; then open -g -a "$MAG_APP" 2>/dev/null || true; fi
+    if ! magnitude_ready "$mag"; then
+      warn "El servicio Magnitude no está listo (completa la bienvenida de Magnitude y vuelve a ejecutar el instalador), o descarga el modelo con:"
+      warn "  $mag models pull unsloth/Qwen3.5-4B-MTP-GGUF --context 8192"
+      return 0
+    fi
   fi
   local cfg="$HOME/.magnitude/config.json"
   local models_dir=""
@@ -588,7 +601,6 @@ setup_model() {
   models_dir="$("$PYTHON" - "$cfg" "$HOME" "$models_dir" <<'PY'
 import json, os, sys
 path, home, override = sys.argv[1], sys.argv[2], sys.argv[3]
-default = os.path.join(home, "Library", "Application Support", "BrainMini", "Models")
 data = {}
 if os.path.isfile(path):
     try: data = json.load(open(path))
@@ -596,26 +608,24 @@ if os.path.isfile(path):
 current = data.get("modelsDirectory") if isinstance(data, dict) else None
 if override:
     chosen = os.path.expanduser(override)
+    try:
+        os.makedirs(chosen, exist_ok=True)
+    except OSError:
+        print("__MISSING__:" + chosen); sys.exit(0)
     data["modelsDirectory"] = chosen
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    tmp = path + ".tmp"
+    json.dump(data, open(tmp, "w"), indent=2, ensure_ascii=False)
+    os.replace(tmp, path)
+    print("__SET__:" + chosen)
 elif current and isinstance(current, str):
     chosen = os.path.expanduser(current)
     parent = os.path.dirname(chosen) or "/"
     if not os.path.isdir(parent) or not os.access(parent, os.W_OK):
-        print("__MISSING__:" + chosen)
-        sys.exit(0)
+        print("__MISSING__:" + chosen); sys.exit(0)
+    print(chosen)
 else:
-    chosen = default
-    data["modelsDirectory"] = chosen
-try:
-    os.makedirs(chosen, exist_ok=True)
-except OSError:
-    print("__MISSING__:" + chosen)
-    sys.exit(0)
-os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-tmp = path + ".tmp"
-json.dump(data, open(tmp, "w"), indent=2, ensure_ascii=False)
-os.replace(tmp, path)
-print(chosen)
+    print("__DEFAULT__")
 PY
 )"
   case "$models_dir" in
@@ -623,8 +633,19 @@ PY
       warn "El directorio de modelos configurado no está disponible: ${models_dir#__MISSING__:}"
       warn "Conecta el volumen y reintenta, o ejecuta con --models-dir ~/Library/Application\\ Support/BrainMini/Models"
       return 0 ;;
+    __SET__:*)
+      models_dir="${models_dir#__SET__:}"
+      ok "Directorio de modelos configurado: $models_dir"
+      if [ "$DRY_RUN" = 0 ] && [ -n "${MAG_APP:-}" ]; then
+        pkill -x Magnitude 2>/dev/null || true; sleep 1
+        open -g -a "$MAG_APP" 2>/dev/null || true
+        magnitude_ready "$mag" || warn "Magnitude no recargó el directorio todavía; reinícialo antes de descargar el modelo"
+      fi ;;
+    __DEFAULT__)
+      ok "Usando el directorio de modelos por defecto de Magnitude" ;;
+    *)
+      ok "Directorio de modelos: $models_dir" ;;
   esac
-  ok "Directorio de modelos: $models_dir"
   local list_json="$TMP/models-list.json" model_id=""
   if "$mag" models list --json > "$list_json" 2>/dev/null; then
     model_id="$("$PYTHON" - "$list_json" <<'PY'
