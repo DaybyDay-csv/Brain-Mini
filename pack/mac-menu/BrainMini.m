@@ -2985,7 +2985,10 @@ static int BrainRunOnboarding(void) {
 
 int main(int argc, const char *argv[]) {
     if (argc > 1 && strcmp(argv[1], "--onboard") == 0) {
-        return BrainRunOnboarding();
+        @autoreleasepool {
+            [NSApplication sharedApplication];
+            return BrainRunOnboarding();
+        }
     }
     @autoreleasepool {
         NSApplication *app = [NSApplication sharedApplication];
