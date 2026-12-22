@@ -96,7 +96,7 @@ pack/bin/brain-mini        CLI instalado en ~/bin/brain-mini
 
 ## Notas y límites
 
-- Probado en un MacBook Pro Intel (`MacBookPro16,1`) con macOS 26: instalación, widget, modo IA Local/diario, ventiladores, batería, Turbo Boost y worker. En **Apple Silicon** se instala el mismo stack, se omite Turbo Boost Switcher y el sensor de ventilador puede requerir ajuste manual en `local_ai_mode.json`; no se ha podido probar en hardware Apple Silicon en este repo.
+- Verificado en un MacBook Pro Intel (`MacBookPro16,1`) con macOS 26: runtime local, widget, modo IA Local/diario, ventiladores, batería, Turbo Boost, worker y flujo del instalador (dry-run, HOME aislado y descargas oficiales comprobadas por SHA-256). En **Apple Silicon** se instala el mismo stack, se omite Turbo Boost Switcher y el sensor de ventilador puede requerir ajuste manual en `local_ai_mode.json`; no se ha podido probar en hardware Apple Silicon en este repo.
 - El modelo por defecto es Qwen 3.5 4B (cuantización recomendada por Magnitude para tu Mac). Para liberar RAM antes de cargarlo, cierra apps o usa el botón de modo IA Local; el worker no fuerza cierre de apps.
 - No redistribuye binarios de terceros: descarga Magnitude, Macs Fan Control, AlDente y Turbo Boost Switcher desde sus fuentes oficiales. Cada app mantiene su propia licencia.
 - Desinstalar el pack (deja las apps de terceros instaladas): `bash "$HOME/Library/Application Support/BrainMini/uninstall.sh"`.

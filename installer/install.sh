@@ -721,7 +721,7 @@ Permisos recomendados (solo la primera vez):
   2. Brain Mini necesita Accesibilidad y Automatización (System Events) para el botón de Turbo Boost.
 
 EOF
-  if [ "$DRY_RUN" = 0 ] && [ "$BRAIN_APP_INSTALLED_BY_PACK" = 1 ] && [ -x "$app/Contents/MacOS/BrainMini" ] && [ -t 0 ] && [ -t 1 ]; then
+  if [ "$DRY_RUN" = 0 ] && [ "$BRAIN_APP_INSTALLED_BY_PACK" = 1 ] && [ -x "$app/Contents/MacOS/BrainMini" ] && ( : </dev/tty ) 2>/dev/null && [ -t 1 ]; then
     printf 'Se abrirá Brain Mini para conceder los permisos (pulsa Cerrar cuando termines)…\n'
     open -n -W -a "$app" --args --onboard 2>/dev/null || true
   else
