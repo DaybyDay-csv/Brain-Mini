@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""CLI de Brain Mini: estado, modo IA Local/diario, consulta local y diagnóstico."""
+import json
+import os
+import platform
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+SUPPORT = Path(os.environ.get("BRAIN_MINI_HOME", str(Path.home() / "Library/Application Support/BrainMini"))).expanduser()
+RUNTIME = Path(os.environ.get("BRAIN_MINI_RUNTIME", str(SUPPORT / "runtime"))).expanduser()
+sys.path.insert(0, str(RUNTIME))
+APP = Path("/Applications/Brain Mini.app")
+APP_USER = Path.home() / "Applications/Brain Mini.app"
+
+
+def osascript_ok():
+    try:
+        r = subprocess.run(["/usr/bin/osascript", "-e", 'tell application "System Events" to get name of first process whose frontmost is true'],
+                           capture_output=True, text=True, timeout=8)
+        return r.returncode == 0 and bool(r.stdout.strip())
+    except Exception:
+        return False
+
+
+def magnitude_bin():
+    for candidate in [os.environ.get("BRAIN_MINI_MAGNITUDE", ""), str(Path.home() / ".magnitude/bin/magnitude"),
+                      "/Applications/Magnitude.app/Contents/Resources/magnitude"]:
+        if candidate and Path(candidate).exists():
+            return candidate
+    return None
+
+
+def http_json(url, timeout=10, payload=None):
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read(2 * 1024 * 1024).decode("utf-8"))
+
+
+def cmd_status():
+    import client
+    data = client.status_snapshot()
+    profile = "IA Local" if (Path.home() / ".config/local_ai_mode.state").exists() and (Path.home() / ".config/local_ai_mode.state").read_text().strip() == "local_ai" else "Diario"
+    worker = data.get("worker") or {}
+    report = (data.get("memory") or {}).get("report") or {}
+    metrics = report.get("metrics") or {}
+    jobs = data.get("jobs") or []
+    counts = {}
+    for job in jobs:
+        counts[job.get("status")] = counts.get(job.get("status"), 0) + 1
+    print(f"Brain Mini · modo {profile}")
+    print(f"Worker: {'en línea' if worker.get('online') else 'desconectado'} · {worker.get('state')} · RAM margen {metrics.get('estimated_headroom_gib', '—')} GiB · presión {metrics.get('pressure_free_pct', '—')} %")
+    print(f"Tareas: {counts or 'sin tareas'}")
+
+
+def cmd_mode(arg):
+    script = RUNTIME / "local_ai_mode.py"
+    if not script.exists():
+        print("Runtime no instalado", file=sys.stderr)
+        return 2
+    if arg == "status":
+        r = subprocess.run([sys.executable, str(script), "status"], capture_output=True, text=True)
+        print(r.stdout or r.stderr)
+        return r.returncode
+    if arg not in ("local-ai", "daily"):
+        print("Uso: brain-mini mode local-ai|daily|status", file=sys.stderr)
+        return 2
+    command = "daily" if arg == "daily" else "apply"
+    r = subprocess.run([sys.executable, str(script), command], capture_output=True, text=True)
+    try:
+        data = json.loads(r.stdout)
+    except Exception:
+        print(r.stdout or r.stderr)
+        return r.returncode
+    if not data.get("ok"):
+        print("No se pudo aplicar:", data.get("error"), file=sys.stderr)
+        return 1
+    for line in data.get("changes", []):
+        print("✓", line)
+    for line in data.get("warnings", []):
+        print("⚠", line)
+    applied = data.get("applied") or {}
+    print(f"Modo aplicado: {applied.get('profile')} · batería {applied.get('battery_max_temperature_c')} °C · ventiladores {applied.get('fan_start_temperature_c')}→{applied.get('fan_max_temperature_c')} °C · Turbo {applied.get('turbo_boost_state')}")
+    return 0
+
+
+def cmd_ask(text):
+    import store
+    cfg = store.load_config()
+    model_id = cfg.get("model_id") or ""
+    if not model_id:
+        print("No hay modelo configurado. Ejecuta el instalador o revisa config.json.", file=sys.stderr)
+        return 2
+    try:
+        models = http_json(store.endpoint() + "/models", timeout=3)
+        loaded = [m.get("id") for m in models.get("data", []) if isinstance(m, dict)]
+    except Exception as exc:
+        print("Magnitude no responde en 127.0.0.1:10100:", exc, file=sys.stderr)
+        return 1
+    if model_id not in loaded:
+        binp = magnitude_bin()
+        if not binp:
+            print("Magnitude CLI no disponible", file=sys.stderr)
+            return 1
+        print("Cargando modelo local…", file=sys.stderr)
+        r = subprocess.run([binp, "models", "load", model_id], capture_output=True, text=True, timeout=600)
+        if r.returncode != 0:
+            print(r.stderr or r.stdout, file=sys.stderr)
+            return 1
+    payload = {
+        "model": model_id,
+        "messages": [{"role": "user", "content": text}],
+        "max_tokens": 512,
+        "temperature": 0.2,
+        "stream": False,
+    }
+    raw = http_json(store.endpoint() + "/chat/completions", timeout=300, payload=payload)
+    print(((raw.get("choices") or [{}])[0].get("message") or {}).get("content", ""))
+    return 0
+
+
+def cmd_doctor():
+    import memory_manager
+    print("Brain Mini · diagnóstico")
+    print(f"macOS: {platform.mac_ver()[0]} · {platform.machine()} · {int(subprocess.check_output(['sysctl','-n','hw.memsize']).strip())/1024**3:.0f} GB")
+    app_candidates = {
+        "Magnitude": ["/Applications/Magnitude.app", str(Path.home() / "Applications/Magnitude.app")],
+        "Macs Fan Control": ["/Applications/Macs Fan Control.app", str(Path.home() / "Applications/Macs Fan Control.app")],
+        "AlDente": ["/Applications/AlDente.app", str(Path.home() / "Applications/AlDente.app")],
+        "Turbo Boost Switcher": ["/Applications/Turbo Boost Switcher.app", str(Path.home() / "Applications/Turbo Boost Switcher.app")],
+    }
+    for name, paths in app_candidates.items():
+        found = next((p for p in paths if Path(p).exists()), None)
+        print(f"{'✓' if found else '·'} {name}: {found if found else 'no instalado'}")
+    for name, path in {"Brain Mini.app": APP, "Brain Mini.app (usuario)": APP_USER, "runtime": RUNTIME,
+                       "HeatProtect": Path.home() / "bin/heat-protect.sh"}.items():
+        p = path if isinstance(path, Path) else Path(path)
+        print(f"{'✓' if p.exists() else '✗'} {name}: {p}")
+    report = memory_manager.quick_sample("auto")
+    metrics = report.get("metrics") or {}
+    print(f"RAM margen vivo: {metrics.get('estimated_headroom_gib', '—')} GiB · presión libre {metrics.get('pressure_free_pct', '—')} %")
+    try:
+        import store
+        cfg = store.load_config()
+        print(f"Modelo configurado: {cfg.get('model_id') or '—'}")
+        worker = store.worker_info()
+        print(f"Worker: {'en línea' if worker.get('online') else 'detenido'} · {worker.get('state')} · listo={worker.get('ready_models')}")
+        try:
+            models = http_json(store.endpoint() + "/models", timeout=2)
+            print("Magnitude API loopback: OK · modelos cargados:", [m.get("id") for m in models.get("data", [])])
+        except Exception:
+            print("Magnitude API loopback: sin respuesta en 127.0.0.1:10100")
+    except Exception as exc:
+        print("Runtime incompleto:", exc)
+    print(f"System Events (permiso del proceso actual): {'OK' if osascript_ok() else 'pendiente'}")
+    print("Nota: Brain Mini tiene su propio flujo de permisos: `brain-mini permissions`.")
+    return 0
+
+
+def cmd_permissions():
+    app = APP if APP.exists() else APP_USER
+    if not app.exists():
+        print("Brain Mini.app no está instalado.", file=sys.stderr)
+        return 1
+    r = subprocess.run(["/usr/bin/open", "-W", "-a", str(app), "--args", "--onboard"])
+    return r.returncode
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("Uso: brain-mini status | mode local-ai|daily|status | ask \"pregunta\" | doctor | permissions")
+        return 0
+    cmd = sys.argv[1]
+    if cmd == "status":
+        cmd_status(); return 0
+    if cmd == "mode":
+        return cmd_mode(sys.argv[2] if len(sys.argv) > 2 else "status")
+    if cmd == "ask":
+        if len(sys.argv) < 3:
+            print("Uso: brain-mini ask \"pregunta\"", file=sys.stderr); return 2
+        return cmd_ask(" ".join(sys.argv[2:]))
+    if cmd == "doctor":
+        return cmd_doctor()
+    if cmd == "permissions":
+        return cmd_permissions()
+    print(f"Comando desconocido: {cmd}", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

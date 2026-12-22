@@ -1,0 +1,53 @@
+{
+  "version": 2,
+  "timezone": "Europe/Madrid",
+  "night_start_hour": 2,
+  "night_end_hour": 7,
+  "cache_discount": 0.5,
+  "profiles": {
+    "normal": {
+      "min_pressure_free_pct": 65,
+      "min_headroom_gib": {
+        "small": 15,
+        "main": null
+      },
+      "resident_min_gib": 5
+    },
+    "hybrid": {
+      "min_pressure_free_pct": 60,
+      "min_headroom_gib": {
+        "small": 15,
+        "main": 27
+      },
+      "resident_min_gib": 4
+    },
+    "night": {
+      "min_pressure_free_pct": 55,
+      "min_headroom_gib": {
+        "small": 15,
+        "main": 27
+      },
+      "resident_min_gib": 3.5
+    }
+  },
+  "models": {
+    "small": {
+      "candidate": "Qwen3.5 4B UD-Q6_K_XL",
+      "certified_model_id": "hf:unsloth/Qwen3.5-4B-MTP-GGUF/Qwen3.5-4B-UD-Q6_K_XL.gguf",
+      "measured_min_headroom_gib": 9,
+      "certified_context_tokens": 8192,
+      "certified_revision": "86835bf9949e4d14d6860f7910b1340ad4f271a9",
+      "certified_required_gib": 6.088,
+      "certified_endpoint": "http://127.0.0.1:10100/inference/v1"
+    },
+    "main": {
+      "candidate": "Qwen4 35B A3B Unbound or calibrated replacement",
+      "certified_model_id": null,
+      "measured_min_headroom_gib": null,
+      "certified_context_tokens": null,
+      "certified_revision": null,
+      "certified_required_gib": null,
+      "certified_endpoint": null
+    }
+  }
+}

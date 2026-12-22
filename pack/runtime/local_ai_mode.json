@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "sensor_key": "cpucoreavg",
+  "sensor_label": "CPU Core (average)",
+  "fan_count": 2,
+  "profiles": {
+    "local_ai": {
+      "charge_limit_percent": 70,
+      "battery_max_temperature_c": 30,
+      "battery_resume_temperature_c": 28,
+      "fan_start_temperature_c": 55,
+      "fan_max_temperature_c": 85,
+      "turbo_boost": false
+    },
+    "daily": {
+      "charge_limit_percent": 70,
+      "battery_max_temperature_c": 35,
+      "battery_resume_temperature_c": 33,
+      "fan_start_temperature_c": 55,
+      "fan_max_temperature_c": 90,
+      "turbo_boost": true
+    }
+  },
+  "heatprotect_conf": "~/.config/heatprotect.conf",
+  "heatprotect_script": "~/bin/heat-protect.sh",
+  "fan_control_domain": "com.crystalidea.macsfancontrol",
+  "fan_control_app": "/Applications/Macs Fan Control.app",
+  "aldente_app": "/Applications/AlDente.app",
+  "aldente_domains": [
+    "com.apphousekitchen.aldente-pro",
+    "com.apphousekitchen.aldente"
+  ],
+  "turbo_boost_app": "/Applications/Turbo Boost Switcher.app",
+  "turbo_boost_supported": true,
+  "state_file": "~/.config/local_ai_mode.state"
+}
