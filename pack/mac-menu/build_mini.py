@@ -65,6 +65,8 @@ plist = {
     'BrainPython': sys.executable
 }
 (contents / 'Info.plist').write_bytes(plistlib.dumps(plist))
+for attr in ('com.apple.FinderInfo', 'com.apple.fileprovider.fpfs#P'):
+    subprocess.run(['/usr/bin/xattr', '-d', attr, str(out)], capture_output=True)
 subprocess.run(['/usr/bin/xattr', '-cr', str(out)], check=True)
 subprocess.run(['/usr/bin/codesign', '--force', '--sign', '-', str(out)], check=True)
 print(out)

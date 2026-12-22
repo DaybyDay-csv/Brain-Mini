@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """CLI local de Brain Mini: mismo contrato que usa la app, sin SSH ni Gen10."""
 import argparse
+import hashlib
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -59,6 +61,61 @@ def status_snapshot():
     }
 
 
+def prepare_manifest(manifest):
+    """Normaliza un plan adjunto (contenido o ruta) y añade su digest antes de validar."""
+    if not isinstance(manifest, dict):
+        raise ValueError("Task manifest must be an object")
+    plan = manifest.get("plan")
+    if plan is None:
+        return manifest
+    if not isinstance(plan, dict):
+        raise ValueError("Invalid plan")
+    if "path" in plan and "content" not in plan:
+        path = Path(plan["path"]).expanduser()
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("Plan file not available")
+        if path.suffix.lower() not in (".md", ".markdown", ".txt"):
+            raise ValueError("Plan must be a Markdown file")
+        size = path.stat().st_size
+        if not 0 < size <= 32000:
+            raise ValueError("Plan file size must be 1..32000 bytes")
+        try:
+            content = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            raise ValueError("Plan must be UTF-8")
+        plan = {"filename": path.name, "content": content, "version": plan.get("version", 1)}
+    content = plan.get("content")
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("Plan content required")
+    raw = content.encode("utf-8")
+    if len(raw) > 32000:
+        raise ValueError("Plan content exceeds 32000 bytes")
+    filename = plan.get("filename") or "plan.md"
+    if not isinstance(filename, str):
+        raise ValueError("Invalid plan filename")
+    filename = filename.replace("\\", "/").rsplit("/", 1)[-1]
+    filename = re.sub(r"[^A-Za-z0-9._-]+", "-", filename).strip(".-_") or "plan"
+    if not filename.lower().endswith((".md", ".markdown", ".txt")):
+        filename += ".md"
+    stem, ext = filename.rsplit(".", 1)
+    filename = (stem.rstrip(".-_") or "plan") + "." + ext
+    if len(filename) > 120:
+        stem, ext = filename.rsplit(".", 1)
+        filename = stem[:120 - len(ext) - 1].rstrip(".-_") + "." + ext
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", filename) or not filename.lower().endswith((".md", ".markdown", ".txt")):
+        raise ValueError("Invalid plan filename")
+    version = plan.get("version", 1)
+    if type(version) is not int or not 1 <= version <= 100:
+        raise ValueError("Invalid plan version")
+    sha = hashlib.sha256(raw).hexdigest()
+    if plan.get("sha256") and plan["sha256"] != sha:
+        raise ValueError("Plan digest mismatch")
+    out = dict(manifest)
+    out["plan"] = {"filename": filename, "content": content, "version": version, "sha256": sha}
+    out["plan_sha256"] = sha
+    return out
+
+
 def read_input(path):
     if path == "-":
         return json.loads(sys.stdin.read())
@@ -111,7 +168,7 @@ def main():
         if args.cmd == "status":
             out = status_snapshot()
         elif args.cmd == "propose":
-            out = store.propose(read_input(args.file))
+            out = store.propose(prepare_manifest(read_input(args.file)))
         elif args.cmd == "show":
             out = store.show(args.id)
         elif args.cmd == "events":

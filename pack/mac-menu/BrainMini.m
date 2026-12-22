@@ -1289,9 +1289,19 @@ static NSView *BrainEmptyState(NSString *symbol, NSString *title, NSString *subt
 
     __weak typeof(self) weakSelf = self;
     BOOL isRunning = [status isEqualToString:@"running"];
-    BOOL isPausedLike = [status isEqualToString:@"paused"] || [status isEqualToString:@"interrupted"] || (isRunning && self.queuePaused);
+    BOOL isPausedLike = [status isEqualToString:@"paused"] || (isRunning && self.queuePaused);
     BrainPillButton *pauseResume = nil;
-    if (isRunning || [status isEqualToString:@"paused"] || [status isEqualToString:@"interrupted"]) {
+    if ([status isEqualToString:@"interrupted"]) {
+        pauseResume = [BrainPillButton buttonWithTitle:@"Reintentar" symbol:@"arrow.clockwise" style:BrainPillStylePrimary handler:^{
+            BrainMini *app = (BrainMini *)NSApp.delegate;
+            if ([app alert:@"Reintentar tarea interrumpida" text:[NSString stringWithFormat:@"Tarea: %@. Confirma que el worker anterior está detenido para reintentarla.", jobId] confirm:@"Reintentar"]) {
+                [app run:@"client.py" args:@[@"review", jobId, @"retry", @"--evidence", @"Confirmación explícita de Pablo desde Brain Mini (reintento)", @"--confirmed-stopped"] input:nil completion:^(NSData *d, BOOL ok) {
+                    BrainAlert(ok ? @"Reintento encolado" : @"No se pudo reintentar", ok ? @"La tarea vuelve a la cola para el worker." : @"Comprueba la conexión y el estado de la tarea.");
+                    [app refreshAction:nil];
+                }];
+            }
+        }];
+    } else if (isRunning || [status isEqualToString:@"paused"]) {
         if (isPausedLike) {
             pauseResume = [BrainPillButton buttonWithTitle:@"Reanudar" symbol:@"play.fill" style:BrainPillStylePrimary handler:^{
                 BrainMini *app = (BrainMini *)NSApp.delegate;
@@ -1312,6 +1322,31 @@ static NSView *BrainEmptyState(NSString *symbol, NSString *title, NSString *subt
         pauseResume.compact = YES;
     }
 
+    BrainPillButton *acceptResult = nil;
+    BrainPillButton *rejectResult = nil;
+    if ([status isEqualToString:@"awaiting_review"]) {
+        acceptResult = [BrainPillButton buttonWithTitle:@"Aceptar" symbol:@"checkmark.circle.fill" style:BrainPillStylePrimary handler:^{
+            BrainMini *app = (BrainMini *)NSApp.delegate;
+            if ([app alert:@"Aceptar resultado" text:[NSString stringWithFormat:@"Tarea: %@. Confirma que el resultado es correcto y puede darse por hecho.", jobId] confirm:@"Aceptar"]) {
+                [app run:@"client.py" args:@[@"review", jobId, @"accept", @"--evidence", @"Confirmación explícita de Pablo desde Brain Mini"] input:nil completion:^(NSData *d, BOOL ok) {
+                    BrainAlert(ok ? @"Resultado aceptado" : @"No se pudo aceptar", ok ? @"La tarea queda marcada como hecha." : @"Comprueba la conexión y el estado de la tarea.");
+                    [app refreshAction:nil];
+                }];
+            }
+        }];
+        acceptResult.compact = YES;
+        rejectResult = [BrainPillButton buttonWithTitle:@"Rechazar" symbol:@"xmark.circle" style:BrainPillStyleDestructive handler:^{
+            BrainMini *app = (BrainMini *)NSApp.delegate;
+            if ([app alert:@"Rechazar resultado" text:[NSString stringWithFormat:@"Tarea: %@. Confirma que rechazas el resultado.", jobId] confirm:@"Rechazar"]) {
+                [app run:@"client.py" args:@[@"review", jobId, @"reject", @"--evidence", @"Rechazo explícito de Pablo desde Brain Mini"] input:nil completion:^(NSData *d, BOOL ok) {
+                    BrainAlert(ok ? @"Resultado rechazado" : @"No se pudo rechazar", ok ? @"La tarea queda marcada como rechazada." : @"Comprueba la conexión y el estado de la tarea.");
+                    [app refreshAction:nil];
+                }];
+            }
+        }];
+        rejectResult.compact = YES;
+    }
+
     BrainPillButton *detail = [BrainPillButton buttonWithTitle:@"Detalle" symbol:@"doc.text" style:BrainPillStyleSecondary handler:^{
         id<BrainMiniDelegate> d = weakSelf.delegate;
         if ([d respondsToSelector:@selector(brainMini:didRequestJobDetail:)]) [d brainMini:weakSelf didRequestJobDetail:jobId];
@@ -1329,6 +1364,8 @@ static NSView *BrainEmptyState(NSString *symbol, NSString *title, NSString *subt
 
     NSMutableArray<NSView *> *actionViews = [NSMutableArray array];
     if (pauseResume) [actionViews addObject:pauseResume];
+    if (acceptResult) [actionViews addObject:acceptResult];
+    if (rejectResult) [actionViews addObject:rejectResult];
     [actionViews addObject:BrainSpacer()];
     [actionViews addObject:detail];
     [actionViews addObject:github];
@@ -1725,7 +1762,7 @@ static NSStackView *BrainFormField(NSString *labelText, NSView *control) {
     self.projectCombo.completes = YES;
     self.projectCombo.numberOfVisibleItems = 7;
     self.projectCombo.placeholderString = @"Selecciona o escribe un proyecto";
-    [self.projectCombo addItemsWithObjectValues:@[@"Brain Router", @"OpenCode Brain", @"ContentFuel", @"FERRA", @"Reformateo SanDisk", @"DaybyDay", @"Nabil", @"Cartri", @"Intermex"]];
+    [self.projectCombo addItemsWithObjectValues:@[@"Brain Router", @"OpenCode Brain", @"ContentFuel", @"Ferra", @"Reformateo Sandisk", @"DaybyDay", @"Nabil", @"Cartri", @"Intermex"]];
     [form addArrangedSubview:BrainFormField(@"Proyecto", self.projectCombo)];
 
     BrainBoxView *promptCard = [[BrainBoxView alloc] initWithFillColor:[[NSColor labelColor] colorWithAlphaComponent:0.04] strokeColor:[[NSColor separatorColor] colorWithAlphaComponent:0.40] cornerRadius:10];
@@ -1830,7 +1867,7 @@ static NSStackView *BrainFormField(NSString *labelText, NSView *control) {
 }
 
 - (void)attachPlan:(id)sender {
-    if ([self.delegate respondsToSelector:@selector(brainMiniDidRequestAttachPlan:)]) {
+    if ([self.delegate respondsToSelector:@selector(brainMiniDidRequestAttachPlan:completion:)]) {
         __weak typeof(self) weakSelf = self;
         [self.delegate brainMiniDidRequestAttachPlan:self completion:^(NSString *path) {
             if (!path.length) return;
@@ -2872,7 +2909,8 @@ static NSStackView *BrainFormField(NSString *labelText, NSView *control) {
 - (void)brainMini:(id)sender didDecideProposal:(NSString *)proposalId decision:(NSString *)decision {
     if (![self fresh]) { [self refresh]; return; }
     NSString *evidence = [NSString stringWithFormat:@"Confirmación explícita del usuario desde Brain Mini: %@", decision];
-    if ([self alert:decision text:[NSString stringWithFormat:@"Tarea: %@. Confirma la decisión explícita. No interrumpe trabajo activo.", proposalId] confirm:@"Confirmar"]) {
+    NSString *decisionLabel = [decision isEqualToString:@"now"] ? @"Ahora" : ([decision isEqualToString:@"queue"] ? @"Cola" : ([decision isEqualToString:@"night"] ? @"Noche" : ([decision isEqualToString:@"chat"] ? @"Chat" : ([decision isEqualToString:@"decline"] ? @"Descartar" : decision))));
+    if ([self alert:[NSString stringWithFormat:@"Confirmar: %@", decisionLabel] text:[NSString stringWithFormat:@"Tarea: %@. Confirma la decisión explícita. No interrumpe trabajo activo.", proposalId] confirm:@"Confirmar"]) {
         [self perform:@"client.py" args:@[@"decide", proposalId, decision, @"--evidence", evidence] input:nil];
     }
 }

@@ -87,7 +87,7 @@ El instalador abre al final el asistente de permisos de Brain Mini (`brain-mini 
   - **Poner en modo IA Local**: carga 70 %, batería 30 °C (reanuda 28 °C), ventiladores 55→85 °C y Turbo Boost desactivado.
   - **Volver a modo diario**: carga 70 %, batería 35 °C (reanuda 33 °C), ventiladores 55→90 °C y Turbo Boost activado.
 - **✨ en el pie del widget**: abre **Magnitude** para chatear con la IA local.
-- **Nueva propuesta** en el widget: crear una tarea local; al aprobarla, el worker local la ejecuta contra Magnitude (loopback `127.0.0.1:10100`) y deja el resultado en el detalle para revisar.
+- **Nueva propuesta** en el widget: crear una tarea local; puedes adjuntar un plan Markdown (`.md`, `.markdown` o `.txt`, hasta 32 KB) con vista previa, elegir destino (solo registrar, ahora, cola, esta noche, chat o descartar) y enviarla. Al aprobarla, el worker local la ejecuta contra Magnitude (loopback `127.0.0.1:10100`) y deja el resultado en el detalle; en **En curso** puedes **Aceptar** o **Rechazar** el resultado y **Reintentar** una tarea interrumpida.
 - **Panel**: dashboard local en `http://127.0.0.1:17654`.
 - **CLI**:
 
