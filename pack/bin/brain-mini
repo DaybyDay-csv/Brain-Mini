@@ -164,7 +164,7 @@ def cmd_permissions():
     if not app.exists():
         print("Brain Mini.app no está instalado.", file=sys.stderr)
         return 1
-    r = subprocess.run(["/usr/bin/open", "-W", "-a", str(app), "--args", "--onboard"])
+    r = subprocess.run(["/usr/bin/open", "-n", "-W", "-a", str(app), "--args", "--onboard"])
     return r.returncode
 
 

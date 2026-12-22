@@ -451,8 +451,10 @@ open(path, "a").write("\n")
 PY
     fi
   fi
-  # CLI
+  # CLI + desinstalador local
   run cp "$PACK/bin/brain-mini" "$CLI_PATH"
+  run cp "$SOURCE_DIR/uninstall.sh" "$APP_SUPPORT/uninstall.sh"
+  run chmod 755 "$APP_SUPPORT/uninstall.sh"
   run chmod 755 "$CLI_PATH"
   if [ "$NO_AGENTS" = 0 ] && [ "$DRY_RUN" = 0 ]; then
     if [ -w /usr/local/bin ] || [ "$SUDO_ACTIVE" = 1 ]; then
@@ -721,7 +723,7 @@ Permisos recomendados (solo la primera vez):
 EOF
   if [ "$DRY_RUN" = 0 ] && [ "$BRAIN_APP_INSTALLED_BY_PACK" = 1 ] && [ -x "$app/Contents/MacOS/BrainMini" ] && [ -t 0 ] && [ -t 1 ]; then
     printf 'Se abrirá Brain Mini para conceder los permisos (pulsa Cerrar cuando termines)…\n'
-    open -W -a "$app" --args --onboard 2>/dev/null || true
+    open -n -W -a "$app" --args --onboard 2>/dev/null || true
   else
     printf 'Cuando quieras, ejecuta: brain-mini permissions\n'
   fi
@@ -745,7 +747,7 @@ Uso:
   • CLI: brain-mini status | brain-mini mode local-ai|daily | brain-mini ask "pregunta" | brain-mini doctor
   • Panel local: botón Panel en Brain Mini o: python3 "$RUNTIME/dashboard.py" --approve
   • Permisos: brain-mini permissions
-  • Desinstalar: bash "$SOURCE_DIR/uninstall.sh"
+  • Desinstalar: bash "$APP_SUPPORT/uninstall.sh"
 EOF
 }
 
